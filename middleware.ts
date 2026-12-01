@@ -11,7 +11,16 @@ export async function middleware(req: NextRequest) {
   const troca = path === '/trocar-senha' || path.startsWith('/api/auth/trocar-senha');
   const portal = path === '/portal' || path.startsWith('/portal/');
   const raiz = path === '/';
-  const tela = TELAS.find(t => path === `/${t}` || path.startsWith(`/${t}/`) || path === `/api/${t}` || path.startsWith(`/api/${t}/`));
+  // FR_PERMISSAO_FATURAMENTO
+  const tela =
+    (
+      path === '/faturamento-realizado' ||
+      path.startsWith('/faturamento-realizado/') ||
+      path === '/api/faturamento-realizado' ||
+      path.startsWith('/api/faturamento-realizado/')
+    )
+      ? 'faturamento'
+      : TELAS.find(t => path === `/${t}` || path.startsWith(`/${t}/`) || path === `/api/${t}` || path.startsWith(`/api/${t}/`));
   const admin = path.startsWith('/admin/') || path.startsWith('/api/admin/');
   const protegida = !!tela || admin || portal || troca || raiz || isApi || path.startsWith('/matinal') || path.startsWith('/representantes') || path.startsWith('/entrada-semanal') || path.startsWith('/kidex');
   if (!protegida) return NextResponse.next();
@@ -52,7 +61,7 @@ export async function middleware(req: NextRequest) {
 export const config = {matcher:[
   '/','/portal/:path*','/trocar-senha/:path*','/admin/:path*',
   '/matinal/:path*','/representantes/:path*','/entrada-semanal/:path*',
-  '/faturamento/:path*','/entrada/:path*','/cobertura/:path*',
+  '/faturamento-realizado/:path*','/faturamento/:path*','/entrada/:path*','/cobertura/:path*',
   '/projetos-especiais/:path*','/brinquedos/:path*','/kidex/:path*',
   '/export/:path*','/api/:path*'
 ]};
