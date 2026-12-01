@@ -109,7 +109,15 @@ async function baixarEProcessar(nome: string): Promise<XLSX.WorkBook> {
  let data: {sucesso?:boolean;erro?:string;nome?:string;tamanho?:number;conteudoBase64?:string};
  try {data = JSON.parse(raw)} catch {throw new Error(`Apps Script nÃ£o retornou JSON vÃ¡lido: ${nome}`)}
  if (!data.sucesso || !data.conteudoBase64) throw new Error(`Apps Script: ${data.erro||'Arquivo indisponÃ­vel'} (${nome})`);
- if (data.nome!==nome || !data.tamanho || data.tamanho>MAX_BYTES) throw new Error(`Arquivo inesperado ou grande demais: ${nome}`);
+ if (
+        typeof data.nome !== 'string' ||
+        data.nome.normalize('NFC').toLowerCase() !==
+            nome.normalize('NFC').toLowerCase() ||
+        typeof data.tamanho !== 'number' ||
+        !Number.isSafeInteger(data.tamanho) ||
+        data.tamanho <= 0 ||
+        data.tamanho > MAX_BYTES
+    ) throw new Error(`Arquivo inesperado ou grande demais: ${nome}`);
  if (data.conteudoBase64.length>16_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.conteudoBase64)) throw new Error(`Base64 invÃ¡lido: ${nome}`);
  const bytes=Buffer.from(data.conteudoBase64,'base64');
  if(bytes.length!==data.tamanho)throw new Error(`Arquivo incompleto: ${nome}`);
