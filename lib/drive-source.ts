@@ -5,6 +5,7 @@ const MAX_BYTES = 12_000_000;
 const MAX_JSON_CHARS = 17_000_000;
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 const allowed = new Set([
+ 'FATURAMENTO CONTROLE.xlsx',
  'TENDENCIA  DE FATURAMENTO.xlsx',
  'META FATURAMENTO.XLSX',
  'CAD_REPRESENTANTE.xlsx','COBERTURA DE CARTEIRA 503 564.xlsx',

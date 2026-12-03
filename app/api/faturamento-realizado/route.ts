@@ -107,7 +107,7 @@ export async function GET() {
             );
         }
 
-        const tendenciaValor =
+        let tendenciaValor =
             registrosTendencia.reduce((soma, r) => {
                 const valor = r[idxValor];
 
@@ -397,6 +397,301 @@ export async function GET() {
             totaisCanal[canal] += valor;
         }
 
+        
+        // FR_TENDENCIA_MAIS_REALIZADO
+
+        const nomeControle =
+            'FATURAMENTO CONTROLE.xlsx';
+
+        const caminhoControle =
+            'I:/Meu Drive/Dados Matinal/' +
+            nomeControle;
+
+        const wbControle =
+            process.env.NODE_ENV === 'development' &&
+            existsSync(caminhoControle)
+                ? XLSX.read(
+                    readFileSync(caminhoControle),
+                    {type: 'buffer'}
+                  )
+                : await abrirDrive(nomeControle);
+
+        const abaControle =
+            wbControle.Sheets['FATURAMENTO CONTROLE'];
+
+        if (!abaControle) {
+            throw new Error(
+                'Aba FATURAMENTO CONTROLE ausente.'
+            );
+        }
+
+        const linhasControle =
+            XLSX.utils.sheet_to_json<unknown[]>(
+                abaControle,
+                {
+                    header: 1,
+                    raw: true,
+                    defval: ''
+                }
+            );
+
+        const cabControle =
+            (linhasControle[2] || [])
+                .map(normalizarCanal);
+
+        const colData =
+            cabControle.indexOf('DATAEMISSAO');
+
+        const colCodSup =
+            cabControle.indexOf('CODIGOSUPERVISOR');
+
+        const colSupervisor =
+            cabControle.indexOf('SUPERVISOR');
+
+        const colFaturado =
+            cabControle.indexOf('VLRFATURADO');
+
+        if (
+            colData < 0 ||
+            colCodSup < 0 ||
+            colSupervisor < 0 ||
+            colFaturado < 0
+        ) {
+            throw new Error(
+                'Colunas de faturamento ausentes.'
+            );
+        }
+
+        const partesHojeFR =
+            new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Sao_Paulo',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+
+        const parteFR = (tipo: string) =>
+            partesHojeFR.find(
+                p => p.type === tipo
+            )?.value || '';
+
+        const dataHojeFR =
+            parteFR('year') + '-' +
+            parteFR('month') + '-' +
+            parteFR('day');
+
+        const competenciaFR =
+            dataHojeFR.slice(0, 7);
+
+        function dataEmissaoISO(
+            valor: unknown
+        ): string | null {
+
+            if (valor instanceof Date) {
+
+                if (!Number.isFinite(valor.getTime())) {
+                    return null;
+                }
+
+                return valor.toISOString().slice(0, 10);
+            }
+
+            if (typeof valor === 'number') {
+
+                const data =
+                    XLSX.SSF.parse_date_code(
+                        valor,
+                        {
+                            date1904:
+                                !!wbControle.Workbook
+                                    ?.WBProps?.date1904
+                        }
+                    );
+
+                if (!data) return null;
+
+                return String(data.y) + '-' +
+                    String(data.m).padStart(2, '0') + '-' +
+                    String(data.d).padStart(2, '0');
+            }
+
+            const texto = String(valor).trim();
+
+            const br = texto.match(
+                /^(\d{2})\/(\d{2})\/(\d{4})$/
+            );
+
+            if (br) {
+                return br[3] + '-' +
+                       br[2] + '-' +
+                       br[1];
+            }
+
+            if (
+                /^\d{4}-\d{2}-\d{2}$/.test(texto)
+            ) {
+                return texto;
+            }
+
+            return null;
+        }
+
+        const realizadoCanal = {
+            MI: 0,
+            EXPORTACAO: 0,
+            ECOMMERCE: 0
+        };
+
+        let registrosRealizado = 0;
+        let registrosCompetencia = 0;
+
+        for (
+            const linha of linhasControle.slice(3)
+        ) {
+
+            const supervisor = linha[colSupervisor];
+
+            if (
+                normalizarCanal(linha[colData])
+                    === 'TOTALGERAL' ||
+                normalizarCanal(supervisor)
+                    === 'TOTALGERAL'
+            ) continue;
+
+            if (
+                linha.every(
+                    v => v === '' || v == null
+                )
+            ) continue;
+
+            const data =
+                dataEmissaoISO(linha[colData]);
+
+            if (!data) {
+                throw new Error(
+                    'Data de faturamento invalida.'
+                );
+            }
+
+            if (
+                !data.startsWith(competenciaFR)
+            ) continue;
+
+            registrosCompetencia++;
+
+            if (data > dataHojeFR) continue;
+
+            const valor = linha[colFaturado];
+
+            if (
+                typeof valor !== 'number' ||
+                !Number.isFinite(valor)
+            ) {
+                throw new Error(
+                    'Valor faturado invalido.'
+                );
+            }
+
+            const codigoSupervisor =
+                String(linha[colCodSup]).trim();
+
+            const canal =
+                codigoSupervisor === '9901'
+                    ? 'EXPORTACAO'
+                    : codigoSupervisor === '9900'
+                        ? 'ECOMMERCE'
+                        : classificarCanal(supervisor);
+
+            realizadoCanal[canal] += valor;
+
+            registrosRealizado++;
+        }
+
+        // Evitar tratar uma planilha de outro mes
+        // como faturamento realizado igual a zero.
+
+        if (registrosCompetencia === 0) {
+
+            const meses = [
+                'janeiro','fevereiro','marco','abril',
+                'maio','junho','julho','agosto',
+                'setembro','outubro','novembro',
+                'dezembro'
+            ];
+
+            const descricao =
+                String(linhasControle[1]?.[0] ?? '');
+
+            const periodo = descricao.match(
+                /Data Emissao:\s*(\d{2}\/\d{2}\/\d{4})\s*[^\d]+\s*(\d{2}\/\d{2}\/\d{4})/i
+            );
+
+            const inicioPeriodo = periodo
+                ? dataEmissaoISO(periodo[1])
+                : null;
+
+            const fimPeriodo = periodo
+                ? dataEmissaoISO(periodo[2])
+                : null;
+
+            if (
+                !inicioPeriodo ||
+                !fimPeriodo ||
+                !inicioPeriodo.startsWith(competenciaFR) ||
+                !fimPeriodo.startsWith(competenciaFR)
+            ) {
+                throw new Error(
+                    'Controle de faturamento fora da competencia.'
+                );
+            }
+        }
+
+        const realizadoTotal =
+            realizadoCanal.MI +
+            realizadoCanal.EXPORTACAO +
+            realizadoCanal.ECOMMERCE;
+
+        // Guardar tendencia original para auditoria.
+
+        const tendenciaCarteiraMes =
+            tendenciaValor;
+
+        const tendenciaCarteiraDia =
+            tendenciaAcumulada;
+
+        // TOTAL MES
+
+        tendenciaValor += realizadoTotal;
+
+        // TOTAL DIA
+
+        if (tendenciaAcumulada !== null) {
+            tendenciaAcumulada += realizadoTotal;
+        }
+
+        // CANAIS MES
+
+        totaisCanal.MI += realizadoCanal.MI;
+
+        totaisCanal.EXPORTACAO +=
+            realizadoCanal.EXPORTACAO;
+
+        totaisCanal.ECOMMERCE +=
+            realizadoCanal.ECOMMERCE;
+
+        console.log('[FR REALIZADO]', {
+            competencia: competenciaFR,
+            data: dataHojeFR,
+            registrosRealizado,
+            tendenciaCarteiraMes,
+            tendenciaCarteiraDia,
+            realizadoTotal,
+            tendenciaFinalMes: tendenciaValor,
+            tendenciaFinalDia: tendenciaAcumulada
+        });
+
+        console.table(realizadoCanal);
+
         const montarCanal = (
             nome: string,
             meta: number,
@@ -618,6 +913,16 @@ export async function GET() {
                 totaisDia[canal] += valor;
             }
 
+            // SOMAR FATURAMENTO REALIZADO POR CANAL
+
+            totaisDia.MI += realizadoCanal.MI;
+
+            totaisDia.EXPORTACAO +=
+                realizadoCanal.EXPORTACAO;
+
+            totaisDia.ECOMMERCE +=
+                realizadoCanal.ECOMMERCE;
+
             // META PROPORCIONAL AOS DIAS UTEIS
 
             const fator =
@@ -677,6 +982,10 @@ export async function GET() {
         console.table(canaisDia);
 
         return NextResponse.json({
+            realizadoTotal,
+            realizadoCanal,
+            tendenciaCarteiraMes,
+            tendenciaCarteiraDia,
             canaisDia,
             canaisMes,
 
