@@ -1,0 +1,9 @@
+'use client';
+import {useState} from 'react';
+import {exportarPlanejamentoMI} from './exportar-excel';
+import type {carregarPlanejamentoMI} from '../../lib/planejamento-mi';
+import styles from './matriz.module.css';
+type Dados=Awaited<ReturnType<typeof carregarPlanejamentoMI>>;
+const moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0,minimumFractionDigits:0});
+const pct=new Intl.NumberFormat('pt-BR',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+export default function Matriz({dados}:{dados:Dados}){const [tipo,setTipo]=useState<keyof Dados>('faturamento');const m=dados[tipo];return <section className={styles.card}><div className={styles.bar}><div>{(['faturamento','entrada'] as const).map(t=><button key={t} aria-pressed={tipo===t} className={tipo===t?styles.active:''} onClick={()=>setTipo(t)}>{t==='faturamento'?'Faturamento':'Entrada'}</button>)}</div><button type="button" onClick={()=>{void exportarPlanejamentoMI(dados).catch(()=>window.alert("Não foi possível exportar o Excel."));}}>Exportar Excel</button><div>Meta do primeiro semestre <strong>{moeda.format(m.semestre)}</strong></div></div><h2>META DE {tipo.toUpperCase()} (R$)</h2><div className={styles.scroll}><table><thead><tr>{['Canal','Jan','Fev','Mar','Abr','Mai','Jun','1º sem.','% do total'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{m.linhas.map(r=><tr key={r.canal}><th>{r.canal}</th>{r.meses.map((v,i)=><td key={i}>{v===null?'—':moeda.format(v)}</td>)}<td>{moeda.format(r.semestre)}</td><td>{pct.format(r.percentual)}</td></tr>)}</tbody><tfoot><tr><th>TOTAL MI</th>{m.meses.map((v,i)=><td key={i}>{moeda.format(v)}</td>)}<td>{moeda.format(m.semestre)}</td><td>{pct.format(m.semestre?1:0)}</td></tr></tfoot></table></div><p>Fonte: Planejamento 2027 – Oficial · Metas Mensais. Participação sobre mercado interno. Traço: meta não preenchida.</p></section>;}

@@ -17,6 +17,7 @@ const modulos = [
     rota: '/faturamento-realizado',
     detalhe: 'Metas e tendencias de faturamento'
   },
+  { nome: 'Planejamento Mercado Interno 2027', rota: '/planejamento-mercado-interno', detalhe: 'Metas de faturamento e entrada' },
 ] as const;
 
 
@@ -71,7 +72,7 @@ export default async function Portal() {
         </header>
         <h2 style={{ margin: '32px 0 18px', fontSize: 21, color: '#1f2937' }}>Menu de acesso</h2>
         <nav className="mp-grid">
-          {modulos.filter(m => usuario.perfil !== 'EXPORTACAO' || m.rota === '/export').map(m => <Link key={m.rota} href={m.rota} className="mp-card"><IconeMenu rota={m.rota} /><strong>{m.nome}</strong><span>{m.detalhe}</span></Link>)}
+          {modulos.filter(m => (usuario.perfil !== 'EXPORTACAO' || m.rota === '/export') && (m.rota !== '/planejamento-mercado-interno' || usuario.perfil === 'ADMINISTRADOR' || (usuario.perfil === 'GERENTE' && usuario.telas.includes('faturamento') && usuario.telas.includes('entrada')))).map(m => <Link key={m.rota} href={m.rota} className="mp-card"><IconeMenu rota={m.rota} /><strong>{m.nome}</strong><span>{m.detalhe}</span></Link>)}
           {usuario.perfil === 'ADMINISTRADOR' && <Link href="/admin/usuarios" className="mp-card"><IconeMenu rota={"/admin/usuarios"} /><strong>Cadastro de Usuários</strong><span>Acessos e permissões</span></Link>}
         </nav>
 <style>{`
