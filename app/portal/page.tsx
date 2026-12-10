@@ -58,6 +58,12 @@ function IconeMenu({ rota }: { rota: string }) {
 export default async function Portal() {
   const usuario = await usuarioAtual();
   if (!usuario) redirect('/login');
+  const modulosVisiveis = usuario.perfil === 'EXPORTACAO'
+    ? [
+        { nome: 'Entrada', rota: '/entrada', detalhe: 'Metas e realizado de entrada' },
+        { nome: 'Exportação', rota: '/export', detalhe: 'Indicadores de exportação' },
+      ].filter(m => usuario.telas.includes(m.rota === '/entrada' ? 'entrada' : 'export'))
+    : modulos;
   return (
     <main style={{ minHeight: '100vh', background: '#f3f5f9', fontFamily: 'Arial, sans-serif', padding: '30px 20px' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
@@ -72,7 +78,7 @@ export default async function Portal() {
         </header>
         <h2 style={{ margin: '32px 0 18px', fontSize: 21, color: '#1f2937' }}>Menu de acesso</h2>
         <nav className="mp-grid">
-          {modulos.filter(m => (usuario.perfil !== 'EXPORTACAO' || m.rota === '/export') && (m.rota !== '/planejamento-mercado-interno' || usuario.perfil === 'ADMINISTRADOR' || (usuario.perfil === 'GERENTE' && usuario.telas.includes('faturamento') && usuario.telas.includes('entrada')))).map(m => <Link key={m.rota} href={m.rota} className="mp-card"><IconeMenu rota={m.rota} /><strong>{m.nome}</strong><span>{m.detalhe}</span></Link>)}
+          {modulosVisiveis.filter(m => (m.rota !== '/planejamento-mercado-interno' || usuario.perfil === 'ADMINISTRADOR' || (usuario.perfil === 'GERENTE' && usuario.telas.includes('faturamento') && usuario.telas.includes('entrada')))).map(m => <Link key={m.rota} href={m.rota} className="mp-card"><IconeMenu rota={m.rota} /><strong>{m.nome}</strong><span>{m.detalhe}</span></Link>)}
           {usuario.perfil === 'ADMINISTRADOR' && <Link href="/admin/usuarios" className="mp-card"><IconeMenu rota={"/admin/usuarios"} /><strong>Cadastro de Usuários</strong><span>Acessos e permissões</span></Link>}
         </nav>
 <style>{`
