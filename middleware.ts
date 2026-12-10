@@ -8,7 +8,7 @@ export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const isApi = path.startsWith('/api/');
   if (API_PUBLICAS.some(p => path === p || path.startsWith(p + '/'))) return NextResponse.next();
-  const troca = path === '/trocar-senha' || path.startsWith('/api/auth/trocar-senha');
+  const troca = path === '/trocar-senha' || path === '/api/auth/trocar-senha';
   const portal = path === '/portal' || path.startsWith('/portal/');
   const raiz = path === '/';
   // FR_PERMISSAO_FATURAMENTO
@@ -45,10 +45,15 @@ export async function middleware(req: NextRequest) {
     : NextResponse.redirect(new URL('/trocar-senha',req.url));
   if (!p.trocar_senha && troca && !isApi) return NextResponse.redirect(new URL('/portal',req.url));
 
-  // Perfil de exportacao: negar qualquer outro modulo e API.
   if (p.perfil === 'EXPORTACAO') {
-    if (portal || raiz) return NextResponse.redirect(new URL('/export',req.url));
-    if (admin || (tela && tela !== 'export') || (isApi && !path.startsWith('/api/export/')) || (!tela && !troca && !isApi)) return negar(403);
+    if (portal || raiz) {
+      const {data:entrada,error} = await db.from('matinal_permissoes')
+        .select('tela').eq('usuario_id',user.id).eq('tela','entrada').limit(1);
+      if (error || !entrada?.length) return NextResponse.redirect(new URL('/export',req.url));
+      if (raiz) return NextResponse.redirect(new URL('/portal',req.url));
+    } else if (!troca && tela !== 'export' && tela !== 'entrada') {
+      return negar(403);
+    }
   }
   if (admin && p.perfil !== 'ADMINISTRADOR') return negar(403);
   if (tela && p.perfil !== 'ADMINISTRADOR') {
